@@ -678,7 +678,12 @@ static string nstimeToString(const nstime &t, const string &str_format)
   // THE C++23 vformat HACK for building formats at runtime.
   // Update this when we move to C++26.
   const string str_format_wrapped = std::format("{{:{}}}", str_format);
-  return std::vformat(locale(""), str_format_wrapped, std::make_format_args(t));
+  // The environment's locale, built ONCE (2026-11-11). locale("") per call re-reads the locale from disk when
+  // it is not in glibc's locale archive (LC_ALL=C.UTF-8, what an interactive shell hands a server it launches):
+  // 12 openat/mmap/munmap triples and ~116 us per call against 0.24 us cached — the ABT golden replay test ran
+  // 12.6 s instead of 2.5 s on every deploy-launched run. The environment does not change under a running process.
+  static const std::locale env_locale("");
+  return std::vformat(env_locale, str_format_wrapped, std::make_format_args(t));
 }
 static string ISOFormat(const nstime &t)
 {
